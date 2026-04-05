@@ -1,4 +1,5 @@
-use axum::Router;
+use axum::{routing::get, Json, Router};
+use serde_json::json;
 use sqlx::PgPool;
 use tower_http::cors::{Any, CorsLayer};
 use tower_http::trace::TraceLayer;
@@ -9,6 +10,13 @@ use crate::config::Config;
 pub struct AppState {
     pub db: PgPool,
     pub config: Config,
+}
+
+async fn health_check() -> Json<serde_json::Value> {
+    Json(json!({
+        "status": "ok",
+        "timestamp": chrono::Utc::now().to_rfc3339()
+    }))
 }
 
 pub fn create_router(state: AppState) -> Router {
@@ -27,6 +35,7 @@ pub fn create_router(state: AppState) -> Router {
         .nest("/users", crate::auth::admin_routes());
 
     Router::new()
+        .route("/api/health", get(health_check))
         .nest("/api", api_routes)
         .with_state(state)
         .layer(cors)
