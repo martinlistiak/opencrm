@@ -1,3 +1,6 @@
+// Copyright (c) 2024 OpenCRM Contributors
+// SPDX-License-Identifier: MIT
+
 use sqlx::postgres::PgPoolOptions;
 use tracing_subscriber::EnvFilter;
 
