@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'react-router';
-import { Plus, Search, Filter, ChevronDown } from 'lucide-react';
+import { Plus, Search, Filter, ChevronDown, Download } from 'lucide-react';
 import { Disclosure, Transition } from '@headlessui/react';
 import { useCandidates } from '../hooks/useCandidates';
 import { Button } from '../components/ui/Button';
@@ -8,7 +8,9 @@ import { Badge } from '../components/ui/Badge';
 import { LoadingSpinner } from '../components/ui/LoadingSpinner';
 import { EmptyState } from '../components/ui/EmptyState';
 import { Pagination } from '../components/ui/Pagination';
+import { ExportDialog } from '../components/ui/ExportDialog';
 import { cn } from '../lib/utils';
+import { exportCandidatesToCsv, exportCandidatesToPdf, type ExportFieldKey } from '../lib/export';
 import type { CandidateFilter } from '../types/candidate';
 
 const availabilityLabels: Record<string, string> = {
@@ -23,7 +25,21 @@ const availabilityLabels: Record<string, string> = {
 export function CandidatesListPage() {
   const [filter, setFilter] = useState<CandidateFilter>({ page: 1, per_page: 20 });
   const [searchInput, setSearchInput] = useState('');
+  const [showExportDialog, setShowExportDialog] = useState(false);
   const { data, isLoading } = useCandidates(filter);
+
+  const handleExport = (fields: ExportFieldKey[], format: 'csv' | 'pdf') => {
+    if (!data?.data) return;
+    
+    const timestamp = new Date().toISOString().split('T')[0];
+    const filename = `candidates-export-${timestamp}`;
+    
+    if (format === 'csv') {
+      exportCandidatesToCsv(data.data, fields, `${filename}.csv`);
+    } else {
+      exportCandidatesToPdf(data.data, fields, `${filename}.pdf`);
+    }
+  };
 
   const handleSearch = () => {
     setFilter((f) => ({ ...f, search: searchInput || undefined, page: 1 }));
@@ -35,12 +51,20 @@ export function CandidatesListPage() {
     <div>
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-6">
         <h1 className="text-xl sm:text-2xl font-bold text-gray-900">Candidates</h1>
-        <Link to="/candidates/new">
-          <Button size="sm">
-            <Plus className="h-4 w-4 sm:mr-1.5" />
-            <span className="hidden sm:inline">New Candidate</span>
-          </Button>
-        </Link>
+        <div className="flex gap-2">
+          {data && data.data.length > 0 && (
+            <Button variant="secondary" size="sm" onClick={() => setShowExportDialog(true)}>
+              <Download className="h-4 w-4 sm:mr-1.5" />
+              <span className="hidden sm:inline">Export</span>
+            </Button>
+          )}
+          <Link to="/candidates/new">
+            <Button size="sm">
+              <Plus className="h-4 w-4 sm:mr-1.5" />
+              <span className="hidden sm:inline">New Candidate</span>
+            </Button>
+          </Link>
+        </div>
       </div>
 
       <div className="bg-white rounded-xl border border-gray-200 p-3 sm:p-4 mb-4 shadow-sm">
@@ -211,6 +235,14 @@ export function CandidatesListPage() {
           />
         </div>
       )}
+
+      <ExportDialog
+        isOpen={showExportDialog}
+        onClose={() => setShowExportDialog(false)}
+        onExport={handleExport}
+        title="Export Candidates"
+        showMultipleWarning={data && data.data.length > 50}
+      />
     </div>
   );
 }

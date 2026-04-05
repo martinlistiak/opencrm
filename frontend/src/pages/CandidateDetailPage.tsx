@@ -1,11 +1,14 @@
+import { useState } from 'react';
 import { Link, useParams, useNavigate } from 'react-router';
-import { ArrowLeft, Edit, Trash2, Download, Linkedin } from 'lucide-react';
+import { ArrowLeft, Edit, Trash2, Download, Linkedin, FileText } from 'lucide-react';
 import { useCandidate, useDeleteCandidate } from '../hooks/useCandidates';
 import { candidatesApi } from '../api/candidates';
 import { Button } from '../components/ui/Button';
 import { Badge } from '../components/ui/Badge';
 import { LoadingSpinner } from '../components/ui/LoadingSpinner';
+import { ExportDialog } from '../components/ui/ExportDialog';
 import { useAuth } from '../contexts/AuthContext';
+import { exportCandidateToPdf, exportCandidatesToCsv, type ExportFieldKey } from '../lib/export';
 
 export function CandidateDetailPage() {
   const { id } = useParams<{ id: string }>();
@@ -13,6 +16,18 @@ export function CandidateDetailPage() {
   const { user } = useAuth();
   const { data: candidate, isLoading } = useCandidate(id);
   const deleteMutation = useDeleteCandidate();
+  const [showExportDialog, setShowExportDialog] = useState(false);
+
+  const handleExport = (fields: ExportFieldKey[], format: 'csv' | 'pdf') => {
+    if (!candidate) return;
+    
+    if (format === 'pdf') {
+      exportCandidateToPdf(candidate, fields);
+    } else {
+      // For single candidate CSV, we can still use the list function
+      exportCandidatesToCsv([candidate], fields, `candidate-${candidate.first_name}-${candidate.last_name}.csv`);
+    }
+  };
 
   const handleDelete = async () => {
     if (!id || !confirm('Are you sure you want to delete this candidate?')) return;
@@ -49,6 +64,10 @@ export function CandidateDetailPage() {
                 <Button variant="secondary" size="sm"><Download className="h-4 w-4 sm:mr-1.5" /><span className="hidden sm:inline">CV</span></Button>
               </a>
             )}
+            <Button variant="secondary" size="sm" onClick={() => setShowExportDialog(true)}>
+              <FileText className="h-4 w-4 sm:mr-1.5" />
+              <span className="hidden sm:inline">Export</span>
+            </Button>
             {canEdit && (
               <Link to={`/candidates/${id}/edit`}>
                 <Button variant="secondary" size="sm"><Edit className="h-4 w-4 sm:mr-1.5" /><span className="hidden sm:inline">Edit</span></Button>
@@ -149,6 +168,13 @@ export function CandidateDetailPage() {
           </div>
         </div>
       </div>
+
+      <ExportDialog
+        isOpen={showExportDialog}
+        onClose={() => setShowExportDialog(false)}
+        onExport={handleExport}
+        title="Export Candidate"
+      />
     </div>
   );
 }
